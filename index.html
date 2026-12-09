@@ -1,0 +1,2208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlanFlow — Smart Goal & Daily Utilization Planner</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & RESET (Pitch-Black + Electric Kiwi Architectural Theme)
+       ========================================================================== */
+    :root {
+      --bg-page: #000000;
+      --bg-card: #0a0a0a;
+      --bg-well: #121212;
+      --bg-input: #0d0d0d;
+      --border-subtle: #222222;
+      --border-input: #262626;
+      --text-primary: #ffffff;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --kiwi-primary: #ccff00;
+      --kiwi-secondary: #dfff00;
+      --kiwi-caution: #ffff00;
+      --ink-black: #000000;
+      --danger: #ff4d4d;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       HEADER & NAVIGATION (Overlap-Proof Mobile & Desktop Flex Layout)
+       ========================================================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: rgba(0, 0, 0, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid #1f1f1f;
+    }
+
+    .topbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 10px;
+      height: 10px;
+      background-color: var(--kiwi-primary);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      border-left: 1px solid #262626;
+      padding-left: 10px;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 640px) {
+      .brand-sub {
+        display: none;
+      }
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      appearance: none;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-kiwi {
+      background-color: var(--kiwi-primary);
+      color: var(--ink-black);
+      border: 1px solid var(--kiwi-primary);
+    }
+
+    .btn-kiwi:hover {
+      background-color: var(--kiwi-secondary);
+      border-color: var(--kiwi-secondary);
+    }
+
+    .btn-dark {
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-input);
+    }
+
+    .btn-dark:hover {
+      border-color: var(--kiwi-primary);
+    }
+
+    .btn-ghost {
+      background-color: transparent;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+    }
+
+    .btn-ghost:hover {
+      color: var(--text-primary);
+      background-color: #141414;
+    }
+
+    /* ==========================================================================
+       MAIN CONTAINER & ARCHITECTURAL CARDS
+       ========================================================================== */
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        padding: 28px 24px 80px;
+        gap: 24px;
+      }
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       INPUT PANEL
+       ========================================================================== */
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    @media (min-width: 820px) {
+      .input-grid {
+        grid-template-columns: 1.15fr 1fr;
+      }
+    }
+
+    .input-primary-col {
+      padding: 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    @media (min-width: 820px) {
+      .input-primary-col {
+        border-bottom: none;
+        border-right: 1px solid var(--border-subtle);
+        padding: 24px;
+      }
+    }
+
+    .input-secondary-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    @media (min-width: 520px) {
+      .input-secondary-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .field-cell {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    @media (min-width: 520px) {
+      .field-cell:nth-child(1) {
+        border-right: 1px solid var(--border-subtle);
+      }
+      .field-cell:nth-child(3) {
+        grid-column: 1 / -1;
+        border-bottom: none;
+      }
+    }
+
+    .field-cell:last-child {
+      border-bottom: none;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .field-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .input-box {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-input);
+      border-radius: 7px;
+      padding: 10px 12px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input-box:focus-within {
+      border-color: var(--kiwi-primary);
+      box-shadow: 0 0 0 1px rgba(204, 255, 0, 0.35);
+    }
+
+    .currency-prefix {
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--text-muted);
+      user-select: none;
+    }
+
+    .currency-prefix-lg {
+      font-size: 24px;
+    }
+
+    input[type="text"],
+    input[type="date"] {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    input::placeholder {
+      color: #3f3f46;
+    }
+
+    .input-hero {
+      font-size: 30px !important;
+      letter-spacing: -0.02em;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preset-chip {
+      background-color: var(--bg-well);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-input);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-chip:hover {
+      border-color: var(--kiwi-primary);
+      color: var(--text-primary);
+    }
+
+    .preset-chip.active {
+      background-color: var(--kiwi-primary);
+      color: var(--ink-black);
+      border-color: var(--kiwi-primary);
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--kiwi-primary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       EMPTY STATE CARD
+       ========================================================================== */
+    .empty-state {
+      padding: 56px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .badge-kiwi {
+      display: inline-block;
+      background-color: var(--kiwi-primary);
+      color: var(--ink-black);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 4px;
+    }
+
+    .empty-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .empty-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      max-width: 480px;
+    }
+
+    /* ==========================================================================
+       SAVINGS & COLLECTION ENGINE
+       ========================================================================== */
+    .engine-top {
+      padding: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .ring-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+    }
+
+    .ring-wrap svg {
+      transform: rotate(-90deg);
+      width: 68px;
+      height: 68px;
+    }
+
+    .ring-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .pacing-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      max-width: 420px;
+    }
+
+    @media (min-width: 680px) {
+      .pacing-box {
+        align-items: flex-end;
+        text-align: right;
+      }
+    }
+
+    .pacing-badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 4px;
+    }
+
+    .pacing-easy {
+      background-color: var(--kiwi-primary);
+      color: var(--ink-black);
+    }
+
+    .pacing-moderate {
+      background-color: var(--kiwi-secondary);
+      color: var(--ink-black);
+    }
+
+    .pacing-tight {
+      background-color: var(--kiwi-caution);
+      color: var(--ink-black);
+    }
+
+    .pacing-done {
+      background-color: #ffffff;
+      color: #000000;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background-color: #1a1a1a;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--kiwi-primary);
+      transition: width 0.25s ease;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1px;
+      background-color: var(--border-subtle);
+    }
+
+    @media (min-width: 768px) {
+      .metrics-grid {
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+
+    .metric-well {
+      background-color: var(--bg-well);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .metric-well.highlight {
+      background-color: #141806;
+    }
+
+    .metric-kicker {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .metric-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .metric-well.highlight .metric-val {
+      color: var(--kiwi-primary);
+    }
+
+    .metric-note {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       TWO-COLUMN WORKSPACE: UTILIZATION SPLIT & 3-PHASE TIMELINE
+       ========================================================================== */
+    .split-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 860px) {
+      .split-layout {
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+    }
+
+    .bucket-list {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .bucket-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #1a1a1a;
+    }
+
+    .bucket-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .bucket-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .bucket-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .bucket-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pct-box {
+      display: flex;
+      align-items: center;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-input);
+      border-radius: 5px;
+      padding: 3px 7px;
+      width: 64px;
+    }
+
+    .pct-box:focus-within {
+      border-color: var(--kiwi-primary);
+    }
+
+    .pct-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: right;
+      outline: none;
+    }
+
+    .pct-symbol {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-left: 2px;
+    }
+
+    .bucket-amount {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--kiwi-primary);
+      min-width: 88px;
+      text-align: right;
+    }
+
+    .bucket-bar {
+      height: 4px;
+      background-color: #1a1a1a;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bucket-bar-fill {
+      height: 100%;
+      background-color: var(--kiwi-primary);
+      transition: width 0.2s ease;
+    }
+
+    .split-footer {
+      padding: 12px 20px;
+      background-color: var(--bg-well);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .warn-text {
+      color: var(--kiwi-caution);
+      font-weight: 600;
+    }
+
+    /* Phase Timeline */
+    .phase-list {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .phase-card {
+      background-color: var(--bg-well);
+      border: 1px solid #1f1f1f;
+      border-left: 3px solid var(--kiwi-primary);
+      border-radius: 6px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .phase-card.phase-2 {
+      border-left-color: var(--kiwi-secondary);
+    }
+
+    .phase-card.phase-3 {
+      border-left-color: #ffffff;
+    }
+
+    .phase-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .phase-tag {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--kiwi-primary);
+    }
+
+    .phase-card.phase-2 .phase-tag {
+      color: var(--kiwi-secondary);
+    }
+
+    .phase-card.phase-3 .phase-tag {
+      color: #ffffff;
+    }
+
+    .phase-amt {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .phase-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .phase-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       CHECKLIST & DAILY SAVINGS LOGGER
+       ========================================================================== */
+    .form-inline {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .form-inline .input-box {
+      padding: 8px 10px;
+    }
+
+    .grow-2 {
+      flex: 2 1 180px;
+    }
+
+    .grow-1 {
+      flex: 1 1 110px;
+    }
+
+    .summary-strip {
+      padding: 10px 20px;
+      background-color: var(--bg-well);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .item-list {
+      padding: 12px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background-color: var(--bg-well);
+      border: 1px solid #1e1e1e;
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .item-check {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--kiwi-primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .item-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .item-name.done {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .item-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .item-cost {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .del-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .del-btn:hover {
+      color: var(--danger);
+    }
+
+    .quick-log-bar {
+      padding: 16px 20px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .empty-list-msg {
+      padding: 24px 12px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       TOAST NOTIFICATION & FOOTER
+       ========================================================================== */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 60;
+      background-color: var(--kiwi-primary);
+      color: var(--ink-black);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 6px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.8);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .footer {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 20px 16px 36px;
+      border-top: 1px solid #161616;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       EXECUTIVE DARK-THEME PRINT / PDF STYLES (Pitch-Black + Electric Kiwi)
+       ========================================================================== */
+    .print-report-header {
+      display: none;
+    }
+
+    @page {
+      size: A4;
+      margin: 10mm;
+      background: #000000;
+    }
+
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      html, body {
+        background-color: #000000 !important;
+        color: #ffffff !important;
+        min-height: auto !important;
+      }
+
+      .topbar,
+      .footer,
+      .no-print,
+      .preset-row,
+      .form-inline,
+      .quick-log-bar,
+      .del-btn,
+      .toast {
+        display: none !important;
+      }
+
+      .print-report-header {
+        display: flex !important;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        background-color: #0a0a0a !important;
+        border: 1px solid #262626 !important;
+        border-top: 3px solid #ccff00 !important;
+        border-radius: 10px;
+        padding: 16px 20px;
+        margin-bottom: 16px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .print-report-brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #ccff00 !important;
+        margin-bottom: 4px;
+      }
+
+      .print-report-title {
+        font-size: 20px;
+        font-weight: 700;
+        color: #ffffff !important;
+        letter-spacing: -0.02em;
+      }
+
+      .print-report-meta {
+        font-size: 11px;
+        color: #a1a1aa !important;
+        margin-top: 3px;
+      }
+
+      .print-report-right {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+        text-align: right;
+      }
+
+      .container {
+        max-width: 100% !important;
+        padding: 0 !important;
+        gap: 14px !important;
+      }
+
+      #activePlanWorkspace {
+        gap: 14px !important;
+      }
+
+      .split-layout {
+        gap: 14px !important;
+      }
+
+      .card {
+        background-color: #0a0a0a !important;
+        border: 1px solid #242424 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .metrics-grid {
+        grid-template-columns: repeat(5, 1fr) !important;
+        background-color: #222222 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .metric-well {
+        background-color: #121212 !important;
+        padding: 12px 14px !important;
+      }
+
+      .metric-well.highlight {
+        background-color: #141806 !important;
+      }
+
+      .bucket-row,
+      .phase-card,
+      .item-row {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .item-list {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+
+      .input-box {
+        background-color: #0d0d0d !important;
+        border-color: #262626 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <span class="brand-title">PlanFlow</span>
+        <span class="brand-sub">Smart Goal &amp; Daily Utilization Planner</span>
+      </div>
+      <div class="nav-actions no-print">
+        <button type="button" id="btnCopySummary" class="btn btn-kiwi">Copy Summary</button>
+        <button type="button" id="btnPrintPdf" class="btn btn-dark">Print / PDF</button>
+        <button type="button" id="btnResetAll" class="btn btn-ghost">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- EXECUTIVE PRINT / PDF REPORT HEADER (Visible only during Print / Save PDF) -->
+    <section id="printHeader" class="print-report-header" aria-hidden="true">
+      <div>
+        <div class="print-report-brand">
+          <span class="brand-mark"></span>
+          <span>PlanFlow &middot; Financial Utilization &amp; Savings Report</span>
+        </div>
+        <div class="print-report-title" id="printReportTitle">Personal Goal Plan</div>
+        <div class="print-report-meta" id="printReportMeta">Target Date: — &middot; Generated on —</div>
+      </div>
+      <div class="print-report-right">
+        <span class="pacing-badge pacing-easy" id="printPacingBadge">Easy Pace</span>
+        <span class="print-report-meta tabular" id="printFundedSummary">0% Funded</span>
+      </div>
+    </section>
+
+    <!-- 1. INSTANT DYNAMIC INPUT PANEL -->
+    <section class="card">
+      <div class="input-grid">
+        <!-- Target Total Amount -->
+        <div class="input-primary-col">
+          <div>
+            <div class="field-label-row" style="margin-bottom: 8px;">
+              <label for="targetAmountInput" class="field-label">Target Total Amount (INR)</label>
+              <span class="field-hint">Updates plan live</span>
+            </div>
+            <div class="input-box">
+              <span class="currency-prefix currency-prefix-lg">&#8377;</span>
+              <input
+                id="targetAmountInput"
+                type="text"
+                inputmode="decimal"
+                placeholder="0"
+                autocomplete="off"
+                class="input-hero tabular"
+              />
+            </div>
+          </div>
+
+          <div class="preset-row no-print" id="presetChips">
+            <button type="button" class="preset-chip tabular" data-amount="10000">&#8377;10,000</button>
+            <button type="button" class="preset-chip tabular" data-amount="15000">&#8377;15,000</button>
+            <button type="button" class="preset-chip tabular" data-amount="20000">&#8377;20,000</button>
+            <button type="button" class="preset-chip tabular" data-amount="25000">&#8377;25,000</button>
+          </div>
+        </div>
+
+        <!-- Secondary Inputs -->
+        <div class="input-secondary-grid">
+          <!-- Cash in Hand -->
+          <div class="field-cell">
+            <label for="cashInHandInput" class="field-label">Current Cash in Hand</label>
+            <div class="input-box">
+              <span class="currency-prefix">&#8377;</span>
+              <input
+                id="cashInHandInput"
+                type="text"
+                inputmode="decimal"
+                placeholder="0"
+                autocomplete="off"
+                class="tabular"
+              />
+            </div>
+            <span class="field-hint">Available immediately</span>
+          </div>
+
+          <!-- Target Date -->
+          <div class="field-cell">
+            <div class="field-label-row">
+              <label for="targetDateInput" class="field-label">Target Date</label>
+              <button type="button" id="btnNext29th" class="link-btn no-print">Next 29th</button>
+            </div>
+            <div class="input-box">
+              <input id="targetDateInput" type="date" />
+            </div>
+            <span class="field-hint" id="dateStatusHint">Defaulted to upcoming 29th</span>
+          </div>
+
+          <!-- Goal Title -->
+          <div class="field-cell">
+            <label for="goalTitleInput" class="field-label">Goal / Event Reference (Optional)</label>
+            <div class="input-box">
+              <input
+                id="goalTitleInput"
+                type="text"
+                placeholder="e.g., Festival Shopping, Travel Fund, Gadget Purchase"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BLANK STATE PROMPT (Displayed when Target Total Amount is 0 or blank) -->
+    <section id="blankStateCard" class="card">
+      <div class="empty-state">
+        <span class="badge-kiwi">Ready for Input</span>
+        <h2 class="empty-title" id="blankStateHeading">Enter a Target Total Amount to generate your live plan</h2>
+        <p class="empty-desc">
+          Type any custom amount above or select a quick-tap value to calculate daily collection targets, pacing status, editable fund splits, and a 3-phase execution timeline.
+        </p>
+      </div>
+    </section>
+
+    <!-- ACTIVE LIVE WORKSPACE (Shown instantaneously once Target Amount > 0) -->
+    <div id="activePlanWorkspace" class="hidden" style="display: flex; flex-direction: column; gap: 20px;">
+
+      <!-- 2. SAVINGS & COLLECTION ENGINE -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="planHeadingTitle">Collection &amp; Savings Schedule</h2>
+            <p class="card-subtitle" id="planHeadingMeta">Live daily breakdown until target date</p>
+          </div>
+          <span class="badge-kiwi tabular" id="fundedBadge">0% Funded</span>
+        </div>
+
+        <div class="engine-top">
+          <div class="ring-group">
+            <div class="ring-wrap">
+              <svg viewBox="0 0 68 68">
+                <circle cx="34" cy="34" r="28" fill="none" stroke="#1f1f1f" stroke-width="6"></circle>
+                <circle
+                  id="progressRingCircle"
+                  cx="34"
+                  cy="34"
+                  r="28"
+                  fill="none"
+                  stroke="#ccff00"
+                  stroke-width="6"
+                  stroke-linecap="butt"
+                  stroke-dasharray="175.93"
+                  stroke-dashoffset="175.93"
+                ></circle>
+              </svg>
+              <span class="ring-label tabular" id="ringPctText">0%</span>
+            </div>
+            <div>
+              <div class="metric-kicker">Target vs Collected</div>
+              <div class="tabular" style="font-size: 16px; font-weight: 700; margin-top: 2px;" id="collectedVsTargetText">&#8377;0 / &#8377;0</div>
+              <div class="field-hint" id="deadlineReadableText">Target deadline</div>
+            </div>
+          </div>
+
+          <div class="pacing-box">
+            <span class="pacing-badge pacing-easy" id="pacingBadge">Easy Pace</span>
+            <p class="card-subtitle" id="pacingExplanation">Manageable daily savings requirement.</p>
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-fill" id="horizontalProgressBar"></div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-well">
+            <span class="metric-kicker">Balance Needed</span>
+            <span class="metric-val tabular" id="metricBalance">&#8377;0</span>
+            <span class="metric-note">Remaining to collect</span>
+          </div>
+          <div class="metric-well">
+            <span class="metric-kicker">Days Left</span>
+            <span class="metric-val tabular" id="metricDays">0</span>
+            <span class="metric-note" id="metricDaysNote">Calendar days</span>
+          </div>
+          <div class="metric-well highlight">
+            <span class="metric-kicker">Daily Target</span>
+            <span class="metric-val tabular" id="metricDaily">&#8377;0</span>
+            <span class="metric-note">Per day required</span>
+          </div>
+          <div class="metric-well">
+            <span class="metric-kicker">Weekly Target</span>
+            <span class="metric-val tabular" id="metricWeekly">&#8377;0</span>
+            <span class="metric-note">7-day pace</span>
+          </div>
+          <div class="metric-well">
+            <span class="metric-kicker">3-Day Milestone</span>
+            <span class="metric-val tabular" id="metricThreeDay">&#8377;0</span>
+            <span class="metric-note">Short sprint goal</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. FUND UTILIZATION SPLIT & 3-PHASE TIMELINE -->
+      <div class="split-layout">
+        <!-- Smart Allocation Split -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">How to Utilize Your Money</h2>
+              <p class="card-subtitle">Editable allocation split across categories</p>
+            </div>
+            <button type="button" id="btnResetSplit" class="link-btn no-print">Reset 50/25/15/10</button>
+          </div>
+
+          <div class="bucket-list" id="allocationContainer"></div>
+
+          <div class="split-footer">
+            <span id="splitTotalText" class="tabular">Total Split: <strong>100%</strong></span>
+            <button type="button" id="btnAutoBalance" class="btn btn-kiwi hidden no-print" style="padding: 4px 10px; font-size: 11px;">
+              Auto-Balance to 100%
+            </button>
+          </div>
+        </section>
+
+        <!-- Phase-by-Phase Execution Timeline -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Phase-by-Phase Execution Timeline</h2>
+              <p class="card-subtitle">Structured deployment across remaining days</p>
+            </div>
+          </div>
+
+          <div class="phase-list" id="phaseTimelineContainer"></div>
+        </section>
+      </div>
+
+      <!-- 4. CUSTOM ITEM CHECKLIST & DAILY PROGRESS TRACKER -->
+      <div class="split-layout">
+        <!-- Custom Item Checklist -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Planned Purchases Checklist</h2>
+              <p class="card-subtitle">Assign specific items against your target budget</p>
+            </div>
+          </div>
+
+          <form id="addItemForm" class="form-inline no-print">
+            <div class="input-box grow-2">
+              <input id="itemNameInput" type="text" placeholder="Item name (e.g., Outfit, Tickets)" autocomplete="off" />
+            </div>
+            <div class="input-box grow-1">
+              <span class="currency-prefix" style="font-size: 14px;">&#8377;</span>
+              <input id="itemCostInput" type="text" inputmode="decimal" placeholder="Cost" autocomplete="off" class="tabular" />
+            </div>
+            <button type="submit" class="btn btn-kiwi">Add Item</button>
+          </form>
+
+          <div class="summary-strip tabular">
+            <span>Assigned: <strong style="color: #ffffff;" id="assignedTotalText">&#8377;0</strong></span>
+            <span id="unallocatedTotalText">Unallocated: <strong>&#8377;0</strong></span>
+          </div>
+
+          <div class="item-list" id="checklistContainer"></div>
+        </section>
+
+        <!-- Log Daily Savings -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Daily Collection Tracker</h2>
+              <p class="card-subtitle">Log money collected to recalculate daily target</p>
+            </div>
+          </div>
+
+          <div class="quick-log-bar no-print">
+            <button type="button" class="btn btn-dark tabular quick-log-btn" data-log="100">+ &#8377;100</button>
+            <button type="button" class="btn btn-dark tabular quick-log-btn" data-log="250">+ &#8377;250</button>
+            <button type="button" class="btn btn-dark tabular quick-log-btn" data-log="500">+ &#8377;500</button>
+            <button type="button" id="btnLogDailyTarget" class="btn btn-kiwi tabular">+ Today's Target</button>
+          </div>
+
+          <form id="customLogForm" class="form-inline no-print" style="padding-top: 4px;">
+            <div class="input-box grow-2">
+              <span class="currency-prefix" style="font-size: 14px;">&#8377;</span>
+              <input id="customLogInput" type="text" inputmode="decimal" placeholder="Custom collection amount" autocomplete="off" class="tabular" />
+            </div>
+            <button type="submit" class="btn btn-kiwi">+ Add Collection</button>
+          </form>
+
+          <div class="item-list" id="savingsLogContainer"></div>
+        </section>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>PlanFlow — 100% Client-Side Personal Goal &amp; Utilization Planner. Auto-saved in localStorage.</span>
+    <span>Indian Currency Grouping (en-IN)</span>
+  </footer>
+
+  <div id="toastBanner" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'planflow_electric_kiwi_v1';
+
+      const DEFAULT_BUCKETS = [
+        { id: 'essential', label: 'Essential Purchases', pct: 50 },
+        { id: 'secondary', label: 'Secondary / Add-on Items', pct: 25 },
+        { id: 'travel', label: 'Travel / Logistics', pct: 15 },
+        { id: 'buffer', label: 'Emergency Buffer', pct: 10 }
+      ];
+
+      function getUpcoming29thISO() {
+        const now = new Date();
+        let year = now.getFullYear();
+        let month = now.getMonth();
+        const todayDate = now.getDate();
+
+        if (todayDate > 29) {
+          month += 1;
+          if (month > 11) {
+            month = 0;
+            year += 1;
+          }
+        }
+
+        // Find next month that actually has a 29th (handles Feb in non-leap years)
+        for (let i = 0; i < 12; i++) {
+          const daysInMonth = new Date(year, month + 1, 0).getDate();
+          if (daysInMonth >= 29) {
+            const mm = String(month + 1).padStart(2, '0');
+            return year + '-' + mm + '-29';
+          }
+          month += 1;
+          if (month > 11) {
+            month = 0;
+            year += 1;
+          }
+        }
+        return year + '-12-29';
+      }
+
+      function createFreshState() {
+        return {
+          targetAmount: '',
+          cashInHand: '',
+          targetDate: getUpcoming29thISO(),
+          goalTitle: '',
+          buckets: DEFAULT_BUCKETS.map(b => ({ ...b })),
+          items: [],
+          logs: []
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createFreshState();
+          const parsed = JSON.parse(raw);
+          const base = createFreshState();
+          return {
+            targetAmount: typeof parsed.targetAmount === 'string' ? parsed.targetAmount : '',
+            cashInHand: typeof parsed.cashInHand === 'string' ? parsed.cashInHand : '',
+            targetDate: typeof parsed.targetDate === 'string' && parsed.targetDate ? parsed.targetDate : base.targetDate,
+            goalTitle: typeof parsed.goalTitle === 'string' ? parsed.goalTitle : '',
+            buckets: Array.isArray(parsed.buckets) && parsed.buckets.length === 4 ? parsed.buckets : base.buckets,
+            items: Array.isArray(parsed.items) ? parsed.items : [],
+            logs: Array.isArray(parsed.logs) ? parsed.logs : []
+          };
+        } catch (err) {
+          return createFreshState();
+        }
+      }
+
+      let state = loadState();
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignore storage quota errors
+        }
+      }
+
+      function parseCleanNumber(val) {
+        if (typeof val === 'number') {
+          return Number.isFinite(val) && val >= 0 ? val : 0;
+        }
+        const cleaned = String(val || '').replace(/[^0-9.]/g, '');
+        if (!cleaned) return 0;
+        const parts = cleaned.split('.');
+        const normalized = parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : cleaned;
+        const num = parseFloat(normalized);
+        return Number.isFinite(num) && num >= 0 ? num : 0;
+      }
+
+      function sanitizeDecimalString(raw) {
+        const cleaned = String(raw || '').replace(/[^0-9.]/g, '');
+        const parts = cleaned.split('.');
+        if (parts.length > 2) {
+          return parts[0] + '.' + parts.slice(1).join('');
+        }
+        return cleaned;
+      }
+
+      function formatINR(num) {
+        const safe = Number.isFinite(num) && num > 0 ? num : 0;
+        const hasDecimals = Math.round(safe * 100) % 100 !== 0;
+        return '\u20B9' + safe.toLocaleString('en-IN', {
+          minimumFractionDigits: hasDecimals ? 2 : 0,
+          maximumFractionDigits: hasDecimals ? 2 : 0
+        });
+      }
+
+      function formatINRWhole(num) {
+        const safe = Number.isFinite(num) && num > 0 ? Math.round(num) : 0;
+        return '\u20B9' + safe.toLocaleString('en-IN');
+      }
+
+      function escapeHTML(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getCalendarDaysLeft(isoDateStr) {
+        if (!isoDateStr) return 0;
+        const parts = isoDateStr.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return 0;
+        const target = new Date(parts[0], parts[1] - 1, parts[2]);
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const diffMs = target.getTime() - today.getTime();
+        return Math.round(diffMs / 86400000);
+      }
+
+      function formatReadableDate(isoDateStr) {
+        if (!isoDateStr) return 'No date set';
+        const parts = isoDateStr.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return isoDateStr;
+        const d = new Date(parts[0], parts[1] - 1, parts[2]);
+        return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      // DOM Elements
+      const el = {
+        targetAmountInput: document.getElementById('targetAmountInput'),
+        cashInHandInput: document.getElementById('cashInHandInput'),
+        targetDateInput: document.getElementById('targetDateInput'),
+        goalTitleInput: document.getElementById('goalTitleInput'),
+        btnNext29th: document.getElementById('btnNext29th'),
+        dateStatusHint: document.getElementById('dateStatusHint'),
+        presetChips: document.querySelectorAll('.preset-chip'),
+
+        blankStateCard: document.getElementById('blankStateCard'),
+        blankStateHeading: document.getElementById('blankStateHeading'),
+        activePlanWorkspace: document.getElementById('activePlanWorkspace'),
+
+        planHeadingTitle: document.getElementById('planHeadingTitle'),
+        planHeadingMeta: document.getElementById('planHeadingMeta'),
+        fundedBadge: document.getElementById('fundedBadge'),
+        progressRingCircle: document.getElementById('progressRingCircle'),
+        ringPctText: document.getElementById('ringPctText'),
+        collectedVsTargetText: document.getElementById('collectedVsTargetText'),
+        deadlineReadableText: document.getElementById('deadlineReadableText'),
+        pacingBadge: document.getElementById('pacingBadge'),
+        pacingExplanation: document.getElementById('pacingExplanation'),
+        horizontalProgressBar: document.getElementById('horizontalProgressBar'),
+
+        metricBalance: document.getElementById('metricBalance'),
+        metricDays: document.getElementById('metricDays'),
+        metricDaysNote: document.getElementById('metricDaysNote'),
+        metricDaily: document.getElementById('metricDaily'),
+        metricWeekly: document.getElementById('metricWeekly'),
+        metricThreeDay: document.getElementById('metricThreeDay'),
+
+        allocationContainer: document.getElementById('allocationContainer'),
+        splitTotalText: document.getElementById('splitTotalText'),
+        btnAutoBalance: document.getElementById('btnAutoBalance'),
+        btnResetSplit: document.getElementById('btnResetSplit'),
+
+        phaseTimelineContainer: document.getElementById('phaseTimelineContainer'),
+
+        addItemForm: document.getElementById('addItemForm'),
+        itemNameInput: document.getElementById('itemNameInput'),
+        itemCostInput: document.getElementById('itemCostInput'),
+        assignedTotalText: document.getElementById('assignedTotalText'),
+        unallocatedTotalText: document.getElementById('unallocatedTotalText'),
+        checklistContainer: document.getElementById('checklistContainer'),
+
+        quickLogBtns: document.querySelectorAll('.quick-log-btn'),
+        btnLogDailyTarget: document.getElementById('btnLogDailyTarget'),
+        customLogForm: document.getElementById('customLogForm'),
+        customLogInput: document.getElementById('customLogInput'),
+        savingsLogContainer: document.getElementById('savingsLogContainer'),
+
+        btnCopySummary: document.getElementById('btnCopySummary'),
+        btnPrintPdf: document.getElementById('btnPrintPdf'),
+        btnResetAll: document.getElementById('btnResetAll'),
+        toastBanner: document.getElementById('toastBanner'),
+
+        printReportTitle: document.getElementById('printReportTitle'),
+        printReportMeta: document.getElementById('printReportMeta'),
+        printPacingBadge: document.getElementById('printPacingBadge'),
+        printFundedSummary: document.getElementById('printFundedSummary')
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toastBanner.textContent = msg;
+        el.toastBanner.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toastBanner.classList.remove('show');
+        }, 2400);
+      }
+
+      function computePlan() {
+        const target = parseCleanNumber(state.targetAmount);
+        const cash = parseCleanNumber(state.cashInHand);
+        const balanceNeeded = Math.max(0, target - cash);
+        const rawDays = getCalendarDaysLeft(state.targetDate);
+        const daysLeft = Math.max(0, rawDays);
+        const isPastDate = rawDays < 0;
+        const isDueToday = rawDays === 0;
+        const isGoalMet = target > 0 && cash >= target;
+
+        let dailyTarget = 0;
+        if (!isGoalMet && balanceNeeded > 0) {
+          dailyTarget = daysLeft > 0 ? balanceNeeded / daysLeft : balanceNeeded;
+        }
+
+        const weeklyTarget = daysLeft > 0
+          ? Math.min(balanceNeeded, dailyTarget * Math.min(7, daysLeft))
+          : balanceNeeded;
+
+        const threeDayTarget = daysLeft > 0
+          ? Math.min(balanceNeeded, dailyTarget * Math.min(3, daysLeft))
+          : balanceNeeded;
+
+        const fundedPct = target > 0 ? Math.min(100, Math.round((cash / target) * 100)) : 0;
+
+        return {
+          target,
+          cash,
+          balanceNeeded,
+          rawDays,
+          daysLeft,
+          isPastDate,
+          isDueToday,
+          isGoalMet,
+          dailyTarget,
+          weeklyTarget,
+          threeDayTarget,
+          fundedPct
+        };
+      }
+
+      function render() {
+        const p = computePlan();
+
+        // Highlight active preset chip
+        el.presetChips.forEach(btn => {
+          const presetVal = parseCleanNumber(btn.dataset.amount);
+          if (p.target > 0 && p.target === presetVal) {
+            btn.classList.add('active');
+          } else {
+            btn.classList.remove('active');
+          }
+        });
+
+        // Date helper caption
+        if (p.isPastDate) {
+          el.dateStatusHint.textContent = 'Selected date is in the past (' + Math.abs(p.rawDays) + 'd ago)';
+        } else if (p.isDueToday) {
+          el.dateStatusHint.textContent = 'Target date is today';
+        } else {
+          el.dateStatusHint.textContent = p.daysLeft + ' calendar day' + (p.daysLeft === 1 ? '' : 's') + ' from today';
+        }
+
+        // Toggle Blank State vs Active Plan
+        if (p.target <= 0) {
+          el.blankStateCard.classList.remove('hidden');
+          el.activePlanWorkspace.classList.add('hidden');
+          const titleClean = state.goalTitle.trim();
+          el.blankStateHeading.textContent = titleClean
+            ? 'Enter a Target Total Amount for "' + titleClean + '"'
+            : 'Enter a Target Total Amount to generate your live plan';
+          return;
+        }
+
+        el.blankStateCard.classList.add('hidden');
+        el.activePlanWorkspace.classList.remove('hidden');
+
+        // Heading & Progress Ring
+        const titleTrimmed = state.goalTitle.trim();
+        el.planHeadingTitle.textContent = titleTrimmed ? titleTrimmed : 'Collection & Savings Schedule';
+        el.planHeadingMeta.textContent = 'Target deadline: ' + formatReadableDate(state.targetDate);
+        el.fundedBadge.textContent = p.fundedPct + '% Funded';
+        el.ringPctText.textContent = p.fundedPct + '%';
+        el.collectedVsTargetText.textContent = formatINRWhole(p.cash) + ' / ' + formatINRWhole(p.target);
+        el.deadlineReadableText.textContent = 'Due ' + formatReadableDate(state.targetDate);
+
+        const circumference = 175.93;
+        const offset = circumference - (p.fundedPct / 100) * circumference;
+        el.progressRingCircle.style.strokeDashoffset = String(offset);
+        el.horizontalProgressBar.style.width = p.fundedPct + '%';
+
+        // Smart Pacing Status
+        el.pacingBadge.className = 'pacing-badge';
+        if (p.isGoalMet) {
+          el.pacingBadge.classList.add('pacing-done');
+          el.pacingBadge.textContent = 'Goal Fully Funded';
+          el.pacingExplanation.textContent = 'Cash in hand covers 100% of your target amount.';
+        } else if (p.isPastDate || p.isDueToday) {
+          el.pacingBadge.classList.add('pacing-tight');
+          el.pacingBadge.textContent = p.isPastDate ? 'Deadline Passed' : 'Due Today';
+          el.pacingExplanation.textContent = 'Full remaining balance of ' + formatINRWhole(p.balanceNeeded) + ' is due immediately.';
+        } else if (p.dailyTarget <= 300) {
+          el.pacingBadge.classList.add('pacing-easy');
+          el.pacingBadge.textContent = 'Easy Pace (<= \u20B9300/day)';
+          el.pacingExplanation.textContent = 'Low daily friction. Easily achievable through routine daily transfers.';
+        } else if (p.dailyTarget <= 800) {
+          el.pacingBadge.classList.add('pacing-moderate');
+          el.pacingBadge.textContent = 'Moderate Pace (\u20B9301\u2013\u20B9800/day)';
+          el.pacingExplanation.textContent = 'Requires disciplined daily set-asides and trimming discretionary spend.';
+        } else {
+          el.pacingBadge.classList.add('pacing-tight');
+          el.pacingBadge.textContent = 'Tight Pace (> \u20B9800/day)';
+          el.pacingExplanation.textContent = 'High daily velocity needed. Consider extending the target date or adding upfront cash.';
+        }
+
+        // Core Metrics
+        el.metricBalance.textContent = formatINRWhole(p.balanceNeeded);
+        el.metricDays.textContent = String(p.daysLeft);
+        el.metricDaysNote.textContent = p.isPastDate
+          ? 'Past deadline'
+          : (p.isDueToday ? 'Final day' : 'Remaining days');
+        el.metricDaily.textContent = formatINR(p.dailyTarget);
+        el.metricWeekly.textContent = formatINRWhole(p.weeklyTarget);
+        el.metricThreeDay.textContent = formatINRWhole(p.threeDayTarget);
+
+        // Quick Log Daily Target Button
+        if (p.dailyTarget > 0 && !p.isGoalMet) {
+          el.btnLogDailyTarget.textContent = '+ ' + formatINRWhole(Math.ceil(p.dailyTarget)) + ' (Daily)';
+          el.btnLogDailyTarget.disabled = false;
+        } else {
+          el.btnLogDailyTarget.textContent = '+ Today\'s Target';
+          el.btnLogDailyTarget.disabled = true;
+        }
+
+        // Sync Executive Print / PDF Header
+        const generatedDateStr = new Date().toLocaleDateString('en-IN', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric'
+        });
+        el.printReportTitle.textContent = titleTrimmed || 'Personal Goal & Utilization Plan';
+        el.printReportMeta.textContent =
+          'Target Date: ' + formatReadableDate(state.targetDate) +
+          ' (' + p.daysLeft + ' days left) \u00B7 Generated ' + generatedDateStr;
+        el.printPacingBadge.className = el.pacingBadge.className;
+        el.printPacingBadge.textContent = el.pacingBadge.textContent;
+        el.printFundedSummary.textContent =
+          p.fundedPct + '% Funded (' + formatINRWhole(p.cash) + ' / ' + formatINRWhole(p.target) + ')';
+
+        renderAllocationSplit(p);
+        renderPhaseTimeline(p);
+        renderChecklist(p);
+        renderSavingsLogs();
+      }
+
+      function renderAllocationSplit(p) {
+        let totalPct = 0;
+        state.buckets.forEach(b => {
+          totalPct += Number(b.pct) || 0;
+        });
+
+        el.allocationContainer.innerHTML = state.buckets.map((bucket, idx) => {
+          const pctVal = Number(bucket.pct) || 0;
+          const rupeeVal = (p.target * pctVal) / 100;
+          const barWidth = Math.min(100, Math.max(0, pctVal));
+          return (
+            '<div class="bucket-row">' +
+              '<div class="bucket-top">' +
+                '<span class="bucket-name">' + escapeHTML(bucket.label) + '</span>' +
+                '<div class="bucket-controls">' +
+                  '<div class="pct-box no-print">' +
+                    '<input type="text" inputmode="decimal" class="pct-input tabular" data-bucket-idx="' + idx + '" value="' + pctVal + '" aria-label="' + escapeHTML(bucket.label) + ' percentage" />' +
+                    '<span class="pct-symbol">%</span>' +
+                  '</div>' +
+                  '<span class="bucket-amount tabular">' + formatINRWhole(rupeeVal) + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="bucket-bar"><div class="bucket-bar-fill" style="width:' + barWidth + '%"></div></div>' +
+            '</div>'
+          );
+        }).join('');
+
+        // Bind percentage edits
+        el.allocationContainer.querySelectorAll('.pct-input').forEach(inp => {
+          inp.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.bucketIdx);
+            const cleaned = sanitizeDecimalString(e.target.value);
+            if (e.target.value !== cleaned) e.target.value = cleaned;
+            const num = parseFloat(cleaned);
+            state.buckets[idx].pct = Number.isFinite(num) ? Math.min(100, Math.max(0, num)) : 0;
+            saveState();
+            render();
+            requestAnimationFrame(() => {
+              const restoredInput = el.allocationContainer.querySelector(
+                '.pct-input[data-bucket-idx="' + idx + '"]'
+              );
+              if (restoredInput) {
+                restoredInput.focus();
+                const caret = restoredInput.value.length;
+                restoredInput.setSelectionRange(caret, caret);
+              }
+            });
+          });
+        });
+
+        const roundedTotal = Math.round(totalPct * 10) / 10;
+        if (Math.abs(roundedTotal - 100) < 0.05) {
+          el.splitTotalText.innerHTML = 'Total Split: <strong style="color:#ccff00;">100%</strong> (Balanced)';
+          el.btnAutoBalance.classList.add('hidden');
+        } else {
+          el.splitTotalText.innerHTML = '<span class="warn-text">Total Split: ' + roundedTotal + '% (Must equal 100%)</span>';
+          el.btnAutoBalance.classList.remove('hidden');
+        }
+      }
+
+      function renderPhaseTimeline(p) {
+        const essentialBucket = state.buckets[0] || { pct: 50 };
+        const secondaryBucket = state.buckets[1] || { pct: 25 };
+        const travelBucket = state.buckets[2] || { pct: 15 };
+        const bufferBucket = state.buckets[3] || { pct: 10 };
+
+        const essentialAmt = (p.target * essentialBucket.pct) / 100;
+        const midAmt = (p.target * (secondaryBucket.pct + travelBucket.pct)) / 100;
+        const finalAmt = (p.target * bufferBucket.pct) / 100;
+
+        const d = p.daysLeft;
+        const p1Span = d > 3 ? 'Day 1 to Day ' + Math.max(1, Math.floor(d * 0.25)) : 'Immediate';
+        const p2Span = d > 3 ? 'Day ' + (Math.floor(d * 0.25) + 1) + ' to Day ' + Math.max(2, Math.floor(d * 0.8)) : 'Mid-Window';
+        const p3Span = d > 3 ? 'Final ' + Math.max(1, d - Math.floor(d * 0.8)) + ' Days' : 'Deadline Day';
+
+        const phase1Note = p.cash >= essentialAmt
+          ? 'Your current Cash in Hand (' + formatINRWhole(p.cash) + ') fully covers essential bookings now.'
+          : 'Deploy ' + formatINRWhole(p.cash) + ' in hand now; earmark ' + formatINRWhole(Math.max(0, essentialAmt - p.cash)) + ' from early daily savings for core essentials.';
+
+        el.phaseTimelineContainer.innerHTML =
+          '<div class="phase-card">' +
+            '<div class="phase-header">' +
+              '<span class="phase-tag">Phase 1 &middot; ' + p1Span + '</span>' +
+              '<span class="phase-amt tabular">' + formatINRWhole(essentialAmt) + '</span>' +
+            '</div>' +
+            '<div class="phase-title">Immediate Essentials using Cash in Hand</div>' +
+            '<p class="phase-desc">' + phase1Note + '</p>' +
+          '</div>' +
+
+          '<div class="phase-card phase-2">' +
+            '<div class="phase-header">' +
+              '<span class="phase-tag">Phase 2 &middot; ' + p2Span + '</span>' +
+              '<span class="phase-amt tabular">' + formatINRWhole(midAmt) + '</span>' +
+            '</div>' +
+            '<div class="phase-title">Mid-Way Purchases from Daily Collections</div>' +
+            '<p class="phase-desc">Fund secondary items (' + secondaryBucket.pct + '%) and travel/logistics (' + travelBucket.pct + '%) steadily from your ' + formatINR(p.dailyTarget) + '/day collection stream.</p>' +
+          '</div>' +
+
+          '<div class="phase-card phase-3">' +
+            '<div class="phase-header">' +
+              '<span class="phase-tag">Phase 3 &middot; ' + p3Span + '</span>' +
+              '<span class="phase-amt tabular">' + formatINRWhole(finalAmt) + '</span>' +
+            '</div>' +
+            '<div class="phase-title">Final Week Buffer &amp; Last-Minute Needs</div>' +
+            '<p class="phase-desc">Keep ' + bufferBucket.pct + '% (' + formatINRWhole(finalAmt) + ') liquid for price variance, tips, or urgent last-minute add-ons.</p>' +
+          '</div>';
+      }
+
+      function renderChecklist(p) {
+        let assigned = 0;
+        state.items.forEach(item => {
+          assigned += parseCleanNumber(item.cost);
+        });
+        const unallocated = p.target - assigned;
+
+        el.assignedTotalText.textContent = formatINRWhole(assigned);
+        if (unallocated >= 0) {
+          el.unallocatedTotalText.innerHTML = 'Unallocated: <strong style="color:#ccff00;">' + formatINRWhole(unallocated) + '</strong>';
+        } else {
+          el.unallocatedTotalText.innerHTML = 'Over Budget by: <strong style="color:#ffff00;">' + formatINRWhole(Math.abs(unallocated)) + '</strong>';
+        }
+
+        if (state.items.length === 0) {
+          el.checklistContainer.innerHTML = '<div class="empty-list-msg">No items added yet. Add planned purchases above to track allocation.</div>';
+          return;
+        }
+
+        el.checklistContainer.innerHTML = state.items.map((item, idx) => {
+          return (
+            '<div class="item-row">' +
+              '<div class="item-left">' +
+                '<input type="checkbox" class="item-check" data-item-toggle="' + idx + '" ' + (item.done ? 'checked' : '') + ' />' +
+                '<span class="item-name ' + (item.done ? 'done' : '') + '">' + escapeHTML(item.name) + '</span>' +
+              '</div>' +
+              '<div class="item-right">' +
+                '<span class="item-cost tabular">' + formatINRWhole(item.cost) + '</span>' +
+                '<button type="button" class="del-btn no-print" data-item-del="' + idx + '" aria-label="Remove item">Remove</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        el.checklistContainer.querySelectorAll('[data-item-toggle]').forEach(chk => {
+          chk.addEventListener('change', (e) => {
+            const idx = Number(e.target.dataset.itemToggle);
+            state.items[idx].done = e.target.checked;
+            saveState();
+            render();
+          });
+        });
+
+        el.checklistContainer.querySelectorAll('[data-item-del]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const idx = Number(e.target.dataset.itemDel);
+            state.items.splice(idx, 1);
+            saveState();
+            render();
+          });
+        });
+      }
+
+      function renderSavingsLogs() {
+        if (state.logs.length === 0) {
+          el.savingsLogContainer.innerHTML = '<div class="empty-list-msg">No daily collections logged yet. Tap a quick amount or add a custom entry above.</div>';
+          return;
+        }
+
+        el.savingsLogContainer.innerHTML = state.logs.map((entry, idx) => {
+          return (
+            '<div class="item-row">' +
+              '<div class="item-left">' +
+                '<span class="badge-kiwi" style="font-size:10px; padding:2px 6px;">LOGGED</span>' +
+                '<span class="item-name">' + escapeHTML(entry.time) + '</span>' +
+              '</div>' +
+              '<div class="item-right">' +
+                '<span class="item-cost tabular" style="color:#ccff00;">+ ' + formatINRWhole(entry.amount) + '</span>' +
+                '<button type="button" class="del-btn no-print" data-log-undo="' + idx + '">Undo</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        el.savingsLogContainer.querySelectorAll('[data-log-undo]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const idx = Number(e.target.dataset.logUndo);
+            const removed = state.logs[idx];
+            if (removed) {
+              const currentCash = parseCleanNumber(state.cashInHand);
+              const nextCash = Math.max(0, currentCash - removed.amount);
+              state.cashInHand = nextCash > 0 ? String(nextCash) : '';
+              el.cashInHandInput.value = state.cashInHand;
+              state.logs.splice(idx, 1);
+              saveState();
+              render();
+              showToast('Collection entry undone');
+            }
+          });
+        });
+      }
+
+      function addSavingsEntry(amount) {
+        const val = parseCleanNumber(amount);
+        if (val <= 0) return;
+
+        const currentCash = parseCleanNumber(state.cashInHand);
+        const updatedCash = currentCash + val;
+        state.cashInHand = String(updatedCash);
+        el.cashInHandInput.value = state.cashInHand;
+
+        const now = new Date();
+        const stamp = now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) +
+          ' at ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+        state.logs.unshift({ amount: val, time: stamp });
+        saveState();
+        render();
+        showToast('Added ' + formatINRWhole(val) + ' to Cash in Hand');
+      }
+
+      function buildSummaryText() {
+        const p = computePlan();
+        if (p.target <= 0) {
+          return 'PlanFlow — Enter a Target Total Amount to generate a savings and utilization summary.';
+        }
+        const title = state.goalTitle.trim() || 'Personal Goal Plan';
+        const lines = [
+          'PLANFLOW — ' + title.toUpperCase(),
+          'Target Amount: ' + formatINRWhole(p.target),
+          'Cash in Hand: ' + formatINRWhole(p.cash) + ' (' + p.fundedPct + '% funded)',
+          'Balance Needed: ' + formatINRWhole(p.balanceNeeded),
+          'Target Date: ' + formatReadableDate(state.targetDate) + ' (' + p.daysLeft + ' days left)',
+          'Daily Target: ' + formatINR(p.dailyTarget) + '/day | Weekly: ' + formatINRWhole(p.weeklyTarget),
+          '',
+          'FUND UTILIZATION SPLIT:'
+        ];
+
+        state.buckets.forEach(b => {
+          const amt = (p.target * (Number(b.pct) || 0)) / 100;
+          lines.push('- ' + b.label + ' (' + b.pct + '%): ' + formatINRWhole(amt));
+        });
+
+        if (state.items.length > 0) {
+          lines.push('', 'PLANNED ITEMS:');
+          state.items.forEach(it => {
+            lines.push('- [' + (it.done ? 'x' : ' ') + '] ' + it.name + ': ' + formatINRWhole(it.cost));
+          });
+        }
+
+        return lines.join('\n');
+      }
+
+      // Bind Primary Input Events
+      function bindEvents() {
+        el.targetAmountInput.value = state.targetAmount;
+        el.cashInHandInput.value = state.cashInHand;
+        el.targetDateInput.value = state.targetDate;
+        el.goalTitleInput.value = state.goalTitle;
+
+        const onTargetInput = (e) => {
+          const clean = sanitizeDecimalString(e.target.value);
+          if (e.target.value !== clean) e.target.value = clean;
+          state.targetAmount = clean;
+          saveState();
+          render();
+        };
+        el.targetAmountInput.addEventListener('input', onTargetInput);
+
+        const onCashInput = (e) => {
+          const clean = sanitizeDecimalString(e.target.value);
+          if (e.target.value !== clean) e.target.value = clean;
+          state.cashInHand = clean;
+          saveState();
+          render();
+        };
+        el.cashInHandInput.addEventListener('input', onCashInput);
+
+        el.targetDateInput.addEventListener('change', (e) => {
+          state.targetDate = e.target.value || getUpcoming29thISO();
+          saveState();
+          render();
+        });
+
+        el.goalTitleInput.addEventListener('input', (e) => {
+          state.goalTitle = e.target.value;
+          saveState();
+          render();
+        });
+
+        el.btnNext29th.addEventListener('click', () => {
+          state.targetDate = getUpcoming29thISO();
+          el.targetDateInput.value = state.targetDate;
+          saveState();
+          render();
+          showToast('Target date set to upcoming 29th');
+        });
+
+        el.presetChips.forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = String(btn.dataset.amount || '');
+            state.targetAmount = val;
+            el.targetAmountInput.value = val;
+            saveState();
+            render();
+          });
+        });
+
+        // Auto-balance & Reset split
+        el.btnAutoBalance.addEventListener('click', () => {
+          const sum = state.buckets.reduce((acc, b) => acc + (Number(b.pct) || 0), 0);
+          if (sum <= 0) {
+            state.buckets = DEFAULT_BUCKETS.map(b => ({ ...b }));
+          } else {
+            let running = 0;
+            state.buckets.forEach((b, i) => {
+              if (i === state.buckets.length - 1) {
+                b.pct = Math.max(0, Math.round((100 - running) * 10) / 10);
+              } else {
+                const scaled = Math.round(((Number(b.pct) || 0) / sum) * 1000) / 10;
+                b.pct = scaled;
+                running += scaled;
+              }
+            });
+          }
+          saveState();
+          render();
+          showToast('Allocation balanced to 100%');
+        });
+
+        el.btnResetSplit.addEventListener('click', () => {
+          state.buckets = DEFAULT_BUCKETS.map(b => ({ ...b }));
+          saveState();
+          render();
+          showToast('Split restored to 50 / 25 / 15 / 10');
+        });
+
+        // Add Checklist Item
+        el.itemCostInput.addEventListener('input', (e) => {
+          const clean = sanitizeDecimalString(e.target.value);
+          if (e.target.value !== clean) e.target.value = clean;
+        });
+
+        el.addItemForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = el.itemNameInput.value.trim();
+          const cost = parseCleanNumber(el.itemCostInput.value);
+          if (!name) {
+            el.itemNameInput.focus();
+            return;
+          }
+          state.items.push({ name: name, cost: cost, done: false });
+          el.itemNameInput.value = '';
+          el.itemCostInput.value = '';
+          saveState();
+          render();
+        });
+
+        // Daily Savings Logger
+        el.quickLogBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            addSavingsEntry(btn.dataset.log);
+          });
+        });
+
+        el.btnLogDailyTarget.addEventListener('click', () => {
+          const p = computePlan();
+          if (p.dailyTarget > 0) {
+            addSavingsEntry(Math.ceil(p.dailyTarget));
+          }
+        });
+
+        el.customLogInput.addEventListener('input', (e) => {
+          const clean = sanitizeDecimalString(e.target.value);
+          if (e.target.value !== clean) e.target.value = clean;
+        });
+
+        el.customLogForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const amt = parseCleanNumber(el.customLogInput.value);
+          if (amt <= 0) {
+            el.customLogInput.focus();
+            return;
+          }
+          el.customLogInput.value = '';
+          addSavingsEntry(amt);
+        });
+
+        // Header Actions: Copy, Print, Reset
+        el.btnCopySummary.addEventListener('click', () => {
+          const summary = buildSummaryText();
+          const ta = document.createElement('textarea');
+          ta.value = summary;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast('Plan summary copied to clipboard');
+          } catch (err) {
+            showToast('Unable to copy summary');
+          }
+          document.body.removeChild(ta);
+        });
+
+        el.btnPrintPdf.addEventListener('click', () => {
+          const p = computePlan();
+          if (p.target <= 0) {
+            showToast('Enter a Target Total Amount first to export PDF');
+            el.targetAmountInput.focus();
+            return;
+          }
+
+          const originalTitle = document.title;
+          const cleanGoal = state.goalTitle.trim().replace(/[\\/:*?"<>|]+/g, '');
+          document.title = 'PlanFlow - ' + (cleanGoal || 'Goal Utilization Plan');
+
+          const restoreTitle = () => {
+            document.title = originalTitle;
+            window.removeEventListener('afterprint', restoreTitle);
+          };
+          window.addEventListener('afterprint', restoreTitle);
+
+          window.print();
+          setTimeout(restoreTitle, 1000);
+        });
+
+        el.btnResetAll.addEventListener('click', () => {
+          try {
+            localStorage.removeItem(STORAGE_KEY);
+          } catch (err) {}
+          state = createFreshState();
+          el.targetAmountInput.value = '';
+          el.cashInHandInput.value = '';
+          el.targetDateInput.value = state.targetDate;
+          el.goalTitleInput.value = '';
+          el.itemNameInput.value = '';
+          el.itemCostInput.value = '';
+          el.customLogInput.value = '';
+          render();
+          showToast('Planner reset to blank state');
+        });
+      }
+
+      bindEvents();
+      render();
+    })();
+  </script>
+</body>
+</html>
